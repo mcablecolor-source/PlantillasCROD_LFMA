@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plantillas de Reportes</title>
+<style>
+    :root {
+        --purple-main: #660066;
+        --purple-light: #e6ccf2;
+        --gray-bg: #d9d9d9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f5f5f5;
+        margin: 0;
+        padding: 30px 20px;
+        color: #000;
+    }
+
+    .page {
+        max-width: 700px;
+        margin: 0 auto;
+    }
+
+    header {
+        background-color: var(--purple-main);
+        color: white;
+        text-align: center;
+        padding: 18px 15px;
+        border-radius: 6px 6px 0 0;
+    }
+
+    header h1 {
+        margin: 0;
+        font-size: 20px;
+    }
+
+    header p {
+        margin: 6px 0 0 0;
+        font-size: 13px;
+        opacity: 0.9;
+    }
+
+    .lista {
+        background-color: #ffffff;
+        border: 1px solid #ccc;
+        border-top: none;
+        border-radius: 0 0 6px 6px;
+        padding: 15px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.06);
+    }
+
+    .plantilla-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border: 1px solid var(--gray-bg);
+        border-radius: 5px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        background-color: #fafafa;
+    }
+
+    .plantilla-card:last-child {
+        margin-bottom: 0;
+    }
+
+    .plantilla-info h2 {
+        margin: 0 0 4px 0;
+        font-size: 15px;
+        color: var(--purple-main);
+    }
+
+    .plantilla-info p {
+        margin: 0;
+        font-size: 12px;
+        color: #555;
+    }
+
+    .btn-abrir {
+        background-color: var(--purple-main);
+        color: white;
+        text-decoration: none;
+        padding: 8px 16px;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: bold;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .btn-abrir:hover {
+        background-color: #4d004d;
+    }
+
+    footer {
+        text-align: center;
+        font-size: 11px;
+        color: #999;
+        margin-top: 18px;
+    }
+</style>
+</head>
+<body>
+
+<div class="page">
+    <header>
+        <h1>Plantillas de Reportes</h1>
+        <p>Selecciona una plantilla para abrirla en una pestaña nueva</p>
+    </header>
+
+    <div class="lista">
+
+        <!-- ================================================================
+             Cada plantilla es un bloque .plantilla-card.
+             Para agregar una nueva plantilla en el futuro:
+             1. Sube el archivo .html de la plantilla a este mismo repositorio
+                (ej: "Pantilla avances modelo 3.html").
+             2. Copia uno de los bloques de abajo y pégalo antes de </div> (cierre de .lista).
+             3. Cambia el título, la descripción y el "href" al nombre exacto del archivo nuevo.
+                Si el nombre del archivo tiene espacios, reemplázalos por %20 en el href
+                (ej: "Pantilla avances modelo 3.html" -> "Pantilla%20avances%20modelo%203.html").
+        ================================================================= -->
+
+        <div class="plantilla-card">
+            <div class="plantilla-info">
+                <h2>Modelo 1 — Incidencia en Fibra Óptica</h2>
+                <p>Plantilla original de reporte de incidencias.</p>
+            </div>
+            <a class="btn-abrir" href="Pantilla%20avances%20modelo%201.html" target="_blank" rel="noopener">Abrir</a>
+        </div>
+
+        <div class="plantilla-card">
+            <div class="plantilla-info">
+                <h2>Modelo 2 — Incidencia (con Nota y Contador)</h2>
+                <p>Variante con cuadro de notas y contador de 1 hora.</p>
+            </div>
+            <a class="btn-abrir" href="Pantilla%20avances%20modelo%202.html" target="_blank" rel="noopener">Abrir</a>
+        </div>
+
+        <!-- Ejemplo de tarjeta para una futura plantilla (déjala comentada como guía):
+        <div class="plantilla-card">
+            <div class="plantilla-info">
+                <h2>Modelo 3 — Nombre de la plantilla</h2>
+                <p>Breve descripción de qué tiene de diferente.</p>
+            </div>
+            <a class="btn-abrir" href="nombre-del-archivo.html" target="_blank" rel="noopener">Abrir</a>
+        </div>
+        -->
+
+    </div>
+
+    <footer>Cable Color Honduras · Uso interno</footer>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incidencia en Fibra Óptica</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --purple-main: #660066;
+            --purple-light: #e6ccf2;
+            --gray-bg: #d9d9d9;
+            --border-color: #000000;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            margin: 20px;
+            color: #000;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 15px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .actions-bar {
+            max-width: 1000px;
+            margin: 0 auto 15px auto;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background-color: var(--purple-main);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background-color: #4d004d;
+        }
+
+        /* Estructura de Tabla Estilo Excel */
+        .excel-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 5px;
+        }
+
+        .excel-table th, .excel-table td {
+            border: 1px solid var(--border-color);
+            padding: 4px 8px;
+            font-size: 13px;
+            vertical-align: middle;
+        }
+
+        /* Encabezados y Secciones Moradas */
+        .header-title {
+            background-color: var(--purple-main);
+            color: white;
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+            padding: 6px;
+        }
+
+        .section-purple {
+            background-color: var(--purple-main);
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Celdas de Etiquetas (Gris) */
+        .label-cell {
+            background-color: var(--gray-bg);
+            font-weight: bold;
+            width: 15%;
+        }
+
+        /* Inputs y Selects limpios dentro de las celdas */
+        input[type="text"], input[type="date"], input[type="time"], select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            border: none;
+            background: transparent;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            outline: none;
+            padding: 2px 0;
+        }
+
+        input[type="date"], input[type="time"] {
+            cursor: pointer;
+        }
+
+        textarea {
+            resize: vertical;
+            height: 60px;
+        }
+
+        /* Estados dinámicos con colores solicitados */
+        .status-select {
+            font-weight: bold;
+        }
+        .status-proceso { color: #660066; }
+        .status-espera { color: #cc0000; }
+        .status-validacion { color: #002060; }
+        .status-resuelto { color: #008000; }
+
+        /* Estilo específico para filas de Avances */
+        .avance-row input {
+            text-align: left;
+        }
+
+        /* Botón discreto para eliminar una fila de Avance */
+        .col-accion {
+            width: 22px;
+            text-align: center;
+            padding: 0 !important;
+        }
+        .btn-eliminar-fila {
+            background: none;
+            border: none;
+            color: #aaa;
+            font-size: 15px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 2px 4px;
+            font-weight: normal;
+        }
+        .btn-eliminar-fila:hover {
+            color: #cc0000;
+            background: none;
+        }
+    </style>
+</head>
+<body data-plantilla-en-blanco="true">
+
+    <div class="actions-bar" data-html2canvas-ignore="true">
+        <button onclick="guardarPlantilla()">Guardar</button>
+        <button id="btn-autoguardar" onclick="toggleAutoguardado()">Autoguardar: OFF</button>
+        <button onclick="copiarPlantilla()">Copiar</button>
+        <button onclick="exportarPDF()">Descargar PDF</button>
+        <button onclick="agregarFilaAvance()">Agregar Avance</button>
+        <button onclick="agregarFilaAfectacion()">Agregar Afectación</button>
+        <button onclick="dividirAfectaciones()">Dividir</button>
+        <button onclick="limpiarPlantilla()">Limpiar</button>
+        <span id="estado-guardado" style="align-self: center; font-size: 12px; color: #333; margin-left: 6px;"></span>
+    </div>
+
+    <div id="model2-wrapper" style="position: relative; max-width: 1000px; margin: 0 auto;">
+
+        <div id="nota-box" style="position: absolute; right: calc(100% + 15px); top: 0; width: 160px; box-sizing: border-box; border: 1px solid #660066; border-radius: 4px; background: #ffffff; padding: 8px;" data-html2canvas-ignore="true">
+            <div style="font-weight: bold; color: #660066; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; border-bottom: 1px solid #e6ccf2; padding-bottom: 4px;">Nota</div>
+            <textarea id="nota-texto" placeholder="Escriba aquí..." style="width: 100%; box-sizing: border-box; border: none; outline: none; resize: none; overflow: hidden; font-family: Arial, sans-serif; font-size: 12px; line-height: 1.4; min-height: 50px; background: transparent;"></textarea>
+        </div>
+
+        <div id="form-container" class="container">
+        
+        <table class="excel-table">
+            <tr>
+                <td colspan="6" class="header-title">Incidencia en Fibra Óptica</td>
+            </tr>
+            <tr>
+                <td class="label-cell">Fecha de reporte</td>
+                <td><input type="date" id="fecha_reporte" value="2026-06-25"></td>
+                <td class="label-cell" style="width: 10%;">Hora</td>
+                <td style="background-color: #c6efce;"><input type="time" id="hora_reporte" value="09:00"></td>
+                <td class="label-cell" style="width: 10%;">Región</td>
+                <td>
+                    <select id="region">
+                        <option value="">Seleccione...</option>
+                        <option value="Zona Norte">Zona Norte</option>
+                        <option value="Zona Centro">Zona Centro</option>
+                        <option value="Zona Sur">Zona Sur</option>
+                        <option value="Zona Litoral">Zona Litoral</option>
+                        <option value="Zona Occidente">Zona Occidente</option>
+                        <option value="Zona Oriente">Zona Oriente</option>
+                        <option value="Zona Nororiente">Zona Nororiente</option>
+                        <option value="GT">GT</option>
+                        <option value="ESV">ESV</option>
+                        <option value="Roatán">Roatán</option>
+                    </select>
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">Supervisor</td>
+                <td colspan="5"><input type="text" placeholder="Nombre del Supervisor"></td>
+            </tr>
+        </table>
+
+        <table class="excel-table">
+            <tr>
+                <td class="label-cell">Tipo de daño</td>
+                <td>
+                    <select id="tipo_dano">
+                        <option value="Corte en fibra óptica" selected>Corte en fibra óptica</option>
+                        <option value="Degradación en fibra óptica">Degradación en fibra óptica</option>
+                        <option value="Reflectancia en fibra óptica">Reflectancia en fibra óptica</option>
+                    </select>
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">Causa del daño</td>
+                <td><input type="text" id="causa_dano"></td>
+            </tr>
+            <tr>
+                <td class="label-cell">Geoubicación</td>
+                <td><input type="text" id="geoubicacion" placeholder="Coordenadas o dirección"></td>
+            </tr>
+        </table>
+
+        <table class="excel-table">
+            <tr>
+                <td class="label-cell" rowspan="2">Solución</td>
+                <td><input type="text" id="solucion_1"></td>
+            </tr>
+            <tr>
+                <td><input type="text" id="solucion_2"></td>
+            </tr>
+            <tr>
+                <td class="label-cell">ETR</td>
+                <td>
+                    <select id="etr">
+                        <option value="1 Hora">1 Hora</option>
+                        <option value="2 Horas">2 Horas</option>
+                        <option value="3 Horas">3 Horas</option>
+                        <option value="4 Horas">4 Horas</option>
+                        <option value="5 Horas">5 Horas</option>
+                        <option value="6+ Horas">6+ Horas</option>
+                        <option value="Finalizado">Finalizado</option>
+                        <option value="Pendiente">Pendiente</option>
+                    </select>
+                </td>
+            </tr>
+        </table>
+
+        <table class="excel-table" id="tabla-afectaciones">
+            <tr>
+                <td class="label-cell" id="label-afectaciones" style="width: 15%; text-align: center; height: 100px;" rowspan="4">Afectaciones</td>
+                <td><input type="text"></td>
+            </tr>
+            <tr><td><input type="text"></td></tr>
+            <tr><td><input type="text"></td></tr>
+            <tr><td><input type="text"></td></tr>
+        </table>
+
+        <table class="excel-table">
+            <tr class="section-purple">
+                <td style="width: 15%; color: white; font-weight: bold;">Estado</td>
+                <td style="background-color: #ffffff;">
+                    <select id="estado" class="status-select status-proceso" onchange="actualizarColorEstado(this)">
+                        <option value="En proceso" class="status-proceso" selected>En proceso</option>
+                        <option value="En espera" class="status-espera">En espera</option>
+                        <option value="Pendiente validación" class="status-validacion">Pendiente validación</option>
+                        <option value="Resuelto" class="status-resuelto">Resuelto</option>
+                    </select>
+                </td>
+            </tr>
+            <tr>
+                <td class="label-cell">Tiempo de Afectación</td>
+                <td id="tiempo_afectacion_display" style="font-weight: bold; color: #333;">0 horas y 0 minutos</td>
+            </tr>
+        </table>
+
+        <table class="excel-table" id="tabla-avances">
+            <thead>
+                <tr class="section-purple" style="text-align: center;">
+                    <th style="width: 12%;">Fecha</th>
+                    <th style="width: 12%;">Hora</th>
+                    <th>Avance</th>
+                    <th class="col-accion" data-html2canvas-ignore="true"></th>
+                </tr>
+            </thead>
+            <tbody id="tbody-avances">
+                <tr class="avance-row">
+                    <td><input type="date" value="2026-06-25"></td>
+                    <td><input type="time" value="10:00"></td>
+                    <td><input type="text" placeholder="Escriba el avance aquí..."></td>
+                    <td class="col-accion" data-html2canvas-ignore="true"><button type="button" class="btn-eliminar-fila" onclick="eliminarFilaAvance(this)" title="Eliminar esta fila">×</button></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="excel-table">
+            <tr>
+                <td class="section-purple" style="text-align: center; padding: 6px;">Evidencias</td>
+            </tr>
+        </table>
+
+        <div id="mensaje-validacion" style="display: none; color: #cc0000; font-weight: bold; text-align: center; padding: 8px; font-size: 13px;"></div>
+
+    </div>
+
+        <div id="contador-box" style="position: absolute; left: calc(100% + 15px); top: 0; width: 140px; box-sizing: border-box; border: 1px solid #660066; border-radius: 4px; background: #ffffff; padding: 8px; text-align: center;" data-html2canvas-ignore="true">
+            <div style="font-weight: bold; color: #660066; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; border-bottom: 1px solid #e6ccf2; padding-bottom: 4px;">Contador</div>
+            <div id="contador-valor" style="font-size: 20px; font-weight: bold; color: #333; font-family: 'Courier New', monospace;">01:00:00</div>
+            <div style="font-size: 10px; color: #999; margin-top: 2px;">se reinicia al copiar</div>
+        </div>
+
+    </div>
+
+    <script>
+        // 1. Manejo del color dinámico del texto de "Estado"
+        function actualizarColorEstado(selectElement) {
+            selectElement.className = "status-select"; // reset
+            if (selectElement.value === "En proceso") selectElement.classList.add("status-proceso");
+            if (selectElement.value === "En espera") selectElement.classList.add("status-espera");
+            if (selectElement.value === "Pendiente validación") selectElement.classList.add("status-validacion");
+            if (selectElement.value === "Resuelto") selectElement.classList.add("status-resuelto");
+        }
+
+        // 2. Cálculo del Tiempo de Afectación en tiempo real
+        function calcularTiempoAfectacion() {
+            const fechaRep = document.getElementById('fecha_reporte').value;
+            const horaRep = document.getElementById('hora_reporte').value;
+
+            if (!fechaRep || !horaRep) return;
+
+            // Combinar fecha y hora del reporte
+            const fechaReporteObj = new Date(`${fechaRep}T${horaRep}`);
+            const ahora = new Date();
+
+            // Diferencia en milisegundos
+            let diferencia = ahora - fechaReporteObj;
+
+            if (diferencia < 0) {
+                document.getElementById('tiempo_afectacion_display').innerText = "La fecha de reporte es futura";
+                return;
+            }
+
+            let minutosTotales = Math.floor(diferencia / 1000 / 60);
+            let horas = Math.floor(minutosTotales / 60);
+            let minutos = minutosTotales % 60;
+
+            document.getElementById('tiempo_afectacion_display').innerText = `${horas} horas y ${minutos} minutos`;
+        }
+
+        // ====== Autoguardado en el ARCHIVO (Chrome/Edge, ideal para carpeta compartida) ======
+        let fileHandle = null;
+        let autoguardadoArchivo = false;
+        let timerAutoguardado = null;
+
+        function horaActualTexto() {
+            const d = new Date();
+            const p = function (n) { return String(n).padStart(2, '0'); };
+            return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+        }
+
+        function marcarEstado(texto) {
+            const el = document.getElementById('estado-guardado');
+            if (el) el.textContent = texto;
+        }
+
+        function actualizarBotonAutoguardado() {
+            const btn = document.getElementById('btn-autoguardar');
+            if (!btn) return;
+            btn.textContent = autoguardadoArchivo ? 'Autoguardar: ON' : 'Autoguardar: OFF';
+            btn.style.backgroundColor = autoguardadoArchivo ? '#008000' : '';
+        }
+
+        // Programa una escritura tras una breve pausa (no escribe en cada tecla)
+        function programarAutoguardado() {
+            if (!autoguardadoArchivo || !fileHandle) return;
+            clearTimeout(timerAutoguardado);
+            marcarEstado('Guardando…');
+            timerAutoguardado = setTimeout(escribirEnArchivo, 1500);
+        }
+
+        async function escribirEnArchivo() {
+            if (!fileHandle) return;
+            validarCamposObligatorios();
+            try {
+                const contenido = construirHTMLCompleto();
+                const writable = await fileHandle.createWritable();
+                await writable.write(new Blob([contenido], { type: 'text/html;charset=utf-8' }));
+                await writable.close();
+                marcarEstado('Guardado ' + horaActualTexto());
+            } catch (e) {
+                marcarEstado('No se pudo guardar; se reintentará al siguiente cambio');
+            }
+        }
+
+        async function toggleAutoguardado() {
+            // Apagar
+            if (autoguardadoArchivo) {
+                autoguardadoArchivo = false;
+                actualizarBotonAutoguardado();
+                marcarEstado('Autoguardado desactivado');
+                return;
+            }
+            // Encender: se necesita Chrome/Edge y elegir el archivo una vez
+            if (!window.showSaveFilePicker) {
+                marcarEstado('Tu navegador no permite autoguardar en archivo (usa Chrome o Edge)');
+                return;
+            }
+            if (!fileHandle) {
+                try {
+                    const region = (document.getElementById('region').value || 'Incidencia').replace(/\s+/g, '_');
+                    const fecha = document.getElementById('fecha_reporte').value || 'sin-fecha';
+                    fileHandle = await window.showSaveFilePicker({
+                        suggestedName: `Incidencia_${region}_${fecha}.html`,
+                        types: [{ description: 'Página web', accept: { 'text/html': ['.html'] } }]
+                    });
+                } catch (e) {
+                    return; // El usuario canceló
+                }
+            }
+            autoguardadoArchivo = true;
+            actualizarBotonAutoguardado();
+            await escribirEnArchivo();
+        }
+
+        // Ejecutar cálculo cada minuto y enganchar eventos al cargar la página
+        setInterval(calcularTiempoAfectacion, 60000);
+        window.addEventListener('load', function () {
+            const fr = document.getElementById('fecha_reporte');
+            const hr = document.getElementById('hora_reporte');
+            if (fr) fr.addEventListener('change', calcularTiempoAfectacion);
+            if (hr) hr.addEventListener('change', calcularTiempoAfectacion);
+
+            // Mostrar desde el inicio que el autoguardado está apagado (estado por defecto)
+            marcarEstado('Autoguardado desactivado');
+
+            // Si es la plantilla en blanco (no un reporte ya guardado con datos reales),
+            // se rellenan fecha/hora de reporte y la primera fila de Avance con el momento actual.
+            if (document.body.hasAttribute('data-plantilla-en-blanco')) {
+                const ahora = new Date();
+                const p = function (n) { return String(n).padStart(2, '0'); };
+                const fechaHoy = ahora.getFullYear() + '-' + p(ahora.getMonth() + 1) + '-' + p(ahora.getDate());
+                const horaAhora = p(ahora.getHours()) + ':' + p(ahora.getMinutes());
+
+                if (fr) fr.value = fechaHoy;
+                if (hr) hr.value = horaAhora;
+
+                const primeraFilaAvance = document.querySelector('#tbody-avances tr.avance-row');
+                if (primeraFilaAvance) {
+                    const inputFecha = primeraFilaAvance.querySelector('input[type="date"]');
+                    const inputHora = primeraFilaAvance.querySelector('input[type="time"]');
+                    if (inputFecha) inputFecha.value = fechaHoy;
+                    if (inputHora) inputHora.value = horaAhora;
+                }
+
+                aplicarValoresPendiente();
+            }
+
+            // Cualquier cambio dentro del formulario dispara el autoguardado
+            const cont = document.getElementById('form-container');
+            cont.addEventListener('input', programarAutoguardado);
+            cont.addEventListener('change', programarAutoguardado);
+            cont.addEventListener('input', validarCamposObligatorios);
+            cont.addEventListener('change', validarCamposObligatorios);
+            validarCamposObligatorios(); // revisa de inmediato al abrir la plantilla
+
+            // Caja de Nota: crece automáticamente con el contenido
+            const notaTexto = document.getElementById('nota-texto');
+            if (notaTexto) {
+                autoAjustarNota();
+                notaTexto.addEventListener('input', autoAjustarNota);
+            }
+
+            // Caja de Contador: inicia en 1 hora y cuenta regresiva
+            iniciarContador();
+
+            actualizarBotonesEliminarAvance();
+            calcularTiempoAfectacion();
+        });
+
+        // Ajusta la altura del cuadro de Nota según el texto escrito
+        function autoAjustarNota() {
+            const ta = document.getElementById('nota-texto');
+            if (!ta) return;
+            ta.style.height = 'auto';
+            ta.style.height = Math.max(ta.scrollHeight, 50) + 'px';
+        }
+
+        // Contador de 1 hora que se reinicia al usar el botón Copiar
+        let segundosRestantesContador = 3600;
+        let intervalContador = null;
+
+        function formatoContador(segsTotales) {
+            const h = Math.floor(segsTotales / 3600);
+            const m = Math.floor((segsTotales % 3600) / 60);
+            const s = segsTotales % 60;
+            const p = function (n) { return String(n).padStart(2, '0'); };
+            return p(h) + ':' + p(m) + ':' + p(s);
+        }
+
+        function actualizarContadorDisplay() {
+            const el = document.getElementById('contador-valor');
+            if (!el) return;
+            el.textContent = formatoContador(segundosRestantesContador);
+            el.style.color = segundosRestantesContador <= 0 ? '#cc0000' : '#333';
+        }
+
+        function iniciarContador() {
+            clearInterval(intervalContador);
+            segundosRestantesContador = 3600;
+            actualizarContadorDisplay();
+            intervalContador = setInterval(function () {
+                if (segundosRestantesContador > 0) {
+                    segundosRestantesContador--;
+                    actualizarContadorDisplay();
+                } else {
+                    clearInterval(intervalContador);
+                }
+            }, 1000);
+        }
+
+        // 3. Botón para añadir filas a la sección de avances
+        function agregarFilaAvance() {
+            const tbody = document.getElementById('tbody-avances');
+            const ahora = new Date();
+            
+            // Obtener fecha local en formato YYYY-MM-DD
+            const anyo = ahora.getFullYear();
+            const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+            const dia = String(ahora.getDate()).padStart(2, '0');
+            const fechaActual = `${anyo}-${mes}-${dia}`;
+
+            // Obtener hora actual HH:MM de forma automática
+            const horaActual = String(ahora.getHours()).padStart(2, '0') + ":" + String(ahora.getMinutes()).padStart(2, '0');
+
+            const nuevaFila = document.createElement('tr');
+            nuevaFila.className = 'avance-row';
+            nuevaFila.innerHTML = `
+                <td><input type="date" value="${fechaActual}"></td>
+                <td><input type="time" value="${horaActual}"></td>
+                <td><input type="text" placeholder="Escriba el avance aquí..."></td>
+                <td class="col-accion" data-html2canvas-ignore="true"><button type="button" class="btn-eliminar-fila" onclick="eliminarFilaAvance(this)" title="Eliminar esta fila">×</button></td>
+            `;
+            tbody.appendChild(nuevaFila);
+
+            actualizarBotonesEliminarAvance();
+        }
+
+        // Elimina la fila de Avance donde está el botón "×" que se presionó.
+        // Se conserva siempre al menos una fila.
+        function eliminarFilaAvance(boton) {
+            const fila = boton.closest('tr');
+            const tbody = fila.parentElement;
+            if (tbody.rows.length <= 1) return;
+            fila.remove();
+            actualizarBotonesEliminarAvance();
+        }
+
+        // Atenúa el botón "×" cuando solo queda una fila, para no dejar la tabla vacía
+        function actualizarBotonesEliminarAvance() {
+            const tbody = document.getElementById('tbody-avances');
+            if (!tbody) return;
+            const soloUna = tbody.rows.length <= 1;
+            tbody.querySelectorAll('.btn-eliminar-fila').forEach(function (btn) {
+                btn.disabled = soloUna;
+                btn.style.opacity = soloUna ? '0.25' : '1';
+                btn.style.cursor = soloUna ? 'default' : 'pointer';
+            });
+        }
+
+        // 3b. Funciones de la sección de Afectaciones (filas y columnas)
+
+        // Cuenta cuántas columnas de input tiene actualmente Afectaciones
+        function contarColumnasAfectacion() {
+            const tabla = document.getElementById('tabla-afectaciones');
+            const primera = tabla.tBodies[0].rows[0];
+            if (!primera) return 1;
+            const inputs = primera.querySelectorAll('input[type="text"]');
+            return Math.max(1, inputs.length);
+        }
+
+        // Devuelve todos los valores escritos (en orden de lectura)
+        function obtenerValoresAfectacion() {
+            return Array.from(document.querySelectorAll('#tabla-afectaciones input[type="text"]'))
+                        .map(function (i) { return i.value; });
+        }
+
+        // Reconstruye la tabla con N columnas, conservando los valores
+        function reconstruirAfectaciones(columnas, valores, filasMin) {
+            const tabla = document.getElementById('tabla-afectaciones');
+            const tbody = tabla.tBodies[0];
+
+            // Quitar valores vacíos del final para no inflar filas innecesarias
+            let vals = valores.slice();
+            while (vals.length && (vals[vals.length - 1] || '').trim() === '') vals.pop();
+
+            const filas = Math.max(filasMin || 4, Math.ceil(vals.length / columnas) || 1);
+
+            tbody.innerHTML = '';
+            let idx = 0;
+            for (let r = 0; r < filas; r++) {
+                const tr = document.createElement('tr');
+                if (r === 0) {
+                    const tdLabel = document.createElement('td');
+                    tdLabel.className = 'label-cell';
+                    tdLabel.id = 'label-afectaciones';
+                    tdLabel.setAttribute('rowspan', filas);
+                    tdLabel.style.width = '15%';
+                    tdLabel.style.textAlign = 'center';
+                    tdLabel.style.height = (filas <= 4 ? '100px' : 'auto');
+                    tdLabel.textContent = 'Afectaciones';
+                    tr.appendChild(tdLabel);
+                }
+                for (let c = 0; c < columnas; c++) {
+                    const td = document.createElement('td');
+                    const inp = document.createElement('input');
+                    inp.type = 'text';
+                    inp.value = vals[idx] || '';
+                    idx++;
+                    td.appendChild(inp);
+                    tr.appendChild(td);
+                }
+                tbody.appendChild(tr);
+            }
+        }
+
+        // Botón "Agregar Afectación": añade una fila respetando las columnas actuales
+        function agregarFilaAfectacion() {
+            const tabla = document.getElementById('tabla-afectaciones');
+            const label = document.getElementById('label-afectaciones');
+            const columnas = contarColumnasAfectacion();
+
+            const actual = parseInt(label.getAttribute('rowspan') || '1', 10);
+            label.setAttribute('rowspan', actual + 1);
+            label.style.height = 'auto';
+
+            const tr = document.createElement('tr');
+            for (let c = 0; c < columnas; c++) {
+                const td = document.createElement('td');
+                td.innerHTML = '<input type="text">';
+                tr.appendChild(td);
+            }
+            tabla.tBodies[0].appendChild(tr);
+        }
+
+        // Botón "Dividir": rota 1 -> 2 -> 3 -> 1 columnas
+        function dividirAfectaciones() {
+            const actuales = contarColumnasAfectacion();
+            const nuevas = (actuales % 3) + 1; // 1->2, 2->3, 3->1
+            const valores = obtenerValoresAfectacion();
+            reconstruirAfectaciones(nuevas, valores, 4);
+        }
+
+        // 4. Exportación a PDF estructurada
+        function exportarPDF() {
+            const elemento = document.getElementById('form-container');
+            const opciones = {
+                margin: 10,
+                filename: 'Incidencia_Fibra_Optica.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+            };
+            html2pdf().set(opciones).from(elemento).save();
+        }
+
+        // 5. GUARDAR: vuelca lo escrito a los atributos del HTML y genera un archivo
+        //    que se puede volver a abrir con todos los datos ya cargados.
+        function sincronizarValoresEnHTML() {
+            // Inputs (texto, fecha, hora). Se omite el de archivo (evidencias).
+            document.querySelectorAll('input').forEach(function (input) {
+                if (input.type === 'file') return;
+                if (input.type === 'checkbox' || input.type === 'radio') {
+                    if (input.checked) input.setAttribute('checked', 'checked');
+                    else input.removeAttribute('checked');
+                } else {
+                    input.setAttribute('value', input.value);
+                }
+            });
+
+            // Textareas (el contenido va entre las etiquetas)
+            document.querySelectorAll('textarea').forEach(function (ta) {
+                ta.textContent = ta.value;
+            });
+
+            // Selects (marca como "selected" la opción elegida)
+            document.querySelectorAll('select').forEach(function (sel) {
+                Array.from(sel.options).forEach(function (opt) {
+                    if (opt.selected) opt.setAttribute('selected', 'selected');
+                    else opt.removeAttribute('selected');
+                });
+            });
+        }
+
+        // Construye el documento HTML completo con los datos actuales embebidos
+        function construirHTMLCompleto() {
+            sincronizarValoresEnHTML();
+
+            // A partir del primer guardado, este archivo pasa a ser un reporte real:
+            // se quita la marca para que próximas aperturas NO le cambien la fecha/hora.
+            document.body.removeAttribute('data-plantilla-en-blanco');
+
+            // No guardar en el archivo el estado transitorio de la barra
+            const btn = document.getElementById('btn-autoguardar');
+            const est = document.getElementById('estado-guardado');
+            const btnPrev = btn ? btn.textContent : null;
+            const btnBg = btn ? btn.style.backgroundColor : null;
+            const estPrev = est ? est.textContent : null;
+            if (btn) { btn.textContent = 'Autoguardar: OFF'; btn.style.backgroundColor = ''; }
+            if (est) est.textContent = '';
+
+            const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+            if (btn && btnPrev !== null) { btn.textContent = btnPrev; btn.style.backgroundColor = btnBg; }
+            if (est && estPrev !== null) est.textContent = estPrev;
+            return html;
+        }
+
+        // Valida que Región y Supervisor estén llenos; muestra/oculta el mensaje en rojo
+        function validarCamposObligatorios() {
+            const region = document.getElementById('region').value.trim();
+            const supervisor = document.querySelector('#form-container input[placeholder="Nombre del Supervisor"]').value.trim();
+            const msg = document.getElementById('mensaje-validacion');
+
+            const faltantes = [];
+            if (!region) faltantes.push('Región');
+            if (!supervisor) faltantes.push('Supervisor');
+
+            if (faltantes.length) {
+                msg.textContent = 'Falta completar: ' + faltantes.join(' y ') + '.';
+                msg.style.display = 'block';
+                return false;
+            }
+
+            msg.style.display = 'none';
+            msg.textContent = '';
+            return true;
+        }
+
+        async function guardarPlantilla() {
+            validarCamposObligatorios();
+
+            const html = construirHTMLCompleto();
+            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+
+            // Nombre sugerido: región + fecha del reporte
+            const region = (document.getElementById('region').value || 'Incidencia').replace(/\s+/g, '_');
+            const fecha = document.getElementById('fecha_reporte').value || 'sin-fecha';
+            const nombreArchivo = `Incidencia_${region}_${fecha}.html`;
+
+            // Opción A: Chrome/Edge -> elige el archivo y lo guarda (sin activar autoguardado)
+            if (window.showSaveFilePicker) {
+                try {
+                    fileHandle = await window.showSaveFilePicker({
+                        suggestedName: nombreArchivo,
+                        types: [{ description: 'Página web', accept: { 'text/html': ['.html'] } }]
+                    });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(blob);
+                    await writable.close();
+                    marcarEstado('Guardado ' + horaActualTexto());
+                    return;
+                } catch (e) {
+                    if (e.name === 'AbortError') return; // El usuario canceló el diálogo
+                    // Si falla por otra razón, continúa con la descarga normal
+                }
+            }
+
+            // Opción B (respaldo): descarga el archivo a la carpeta de Descargas (sin autoguardado)
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = nombreArchivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            document.body.removeChild(enlace);
+            URL.revokeObjectURL(url);
+        }
+
+        // 6. LIMPIAR: vacía todos los campos para empezar un reporte nuevo
+        // Rellena Causa del daño, Geoubicación, Solución y ETR con "Pendiente"
+        function aplicarValoresPendiente() {
+            const causa = document.getElementById('causa_dano');
+            const geo = document.getElementById('geoubicacion');
+            const sol1 = document.getElementById('solucion_1');
+            const sol2 = document.getElementById('solucion_2');
+            const etr = document.getElementById('etr');
+
+            if (causa) causa.value = 'Pendiente';
+            if (geo) geo.value = 'Pendiente';
+            if (sol1) sol1.value = 'Pendiente';
+            if (etr) etr.value = 'Pendiente';
+        }
+
+        function limpiarPlantilla() {
+            if (!confirm('¿Seguro que deseas limpiar todos los campos?')) return;
+
+            // Al iniciar un reporte nuevo, se suelta el archivo anterior para no sobrescribirlo
+            autoguardadoArchivo = false;
+            fileHandle = null;
+            actualizarBotonAutoguardado();
+            marcarEstado('Listo para un nuevo reporte (autoguardado apagado)');
+
+            const msgVal = document.getElementById('mensaje-validacion');
+            msgVal.style.display = 'none';
+            msgVal.textContent = '';
+
+            const ahora = new Date();
+            const anyo = ahora.getFullYear();
+            const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+            const dia = String(ahora.getDate()).padStart(2, '0');
+            const fechaActual = `${anyo}-${mes}-${dia}`;
+            const horaActual = String(ahora.getHours()).padStart(2, '0') + ":" + String(ahora.getMinutes()).padStart(2, '0');
+
+            // Inputs de texto -> vacío ; fechas -> hoy ; horas -> hora actual
+            document.querySelectorAll('input').forEach(function (input) {
+                if (input.type === 'file') { input.value = ''; return; }
+                if (input.type === 'date') { input.value = fechaActual; return; }
+                if (input.type === 'time') { input.value = horaActual; return; }
+                input.value = '';
+            });
+
+            // Textareas -> vacío
+            document.querySelectorAll('textarea').forEach(function (ta) {
+                ta.value = '';
+            });
+
+            // Selects -> primera opción por defecto
+            document.querySelectorAll('select').forEach(function (sel) {
+                sel.selectedIndex = 0;
+            });
+
+            // Restaurar color del estado
+            actualizarColorEstado(document.getElementById('estado'));
+
+            // Dejar Afectaciones en 1 columna y 4 filas (estado inicial)
+            reconstruirAfectaciones(1, [], 4);
+
+            // Dejar una sola fila de avance en blanco
+            const tbody = document.getElementById('tbody-avances');
+            tbody.innerHTML = `
+                <tr class="avance-row">
+                    <td><input type="date" value="${fechaActual}"></td>
+                    <td><input type="time" value="${horaActual}"></td>
+                    <td><input type="text" placeholder="Escriba el avance aquí..."></td>
+                    <td class="col-accion" data-html2canvas-ignore="true"><button type="button" class="btn-eliminar-fila" onclick="eliminarFilaAvance(this)" title="Eliminar esta fila">×</button></td>
+                </tr>
+            `;
+            actualizarBotonesEliminarAvance();
+
+            // Causa del daño, Geoubicación, Solución y ETR quedan en "Pendiente"
+            aplicarValoresPendiente();
+
+            // Recalcular el tiempo de afectación
+            calcularTiempoAfectacion();
+        }
+
+        // 7. COPIAR: copia el reporte completo al portapapeles conservando el formato
+        function copiarPlantilla() {
+            iniciarContador(); // se reinicia a 1 hora en cada clic al botón Copiar
+
+            const live = document.getElementById('form-container');
+            const clone = live.cloneNode(true);
+
+            // Reemplazar cada campo por su valor como texto plano
+            const liveControls = live.querySelectorAll('input, select, textarea');
+            const cloneControls = clone.querySelectorAll('input, select, textarea');
+            liveControls.forEach(function (el, i) {
+                const c = cloneControls[i];
+                if (!c) return;
+                let texto = '';
+                if (el.tagName === 'SELECT') {
+                    const opt = el.options[el.selectedIndex];
+                    texto = opt ? opt.text : '';
+                    if (texto === 'Seleccione...') texto = '';
+                } else if (el.type === 'file') {
+                    texto = '';
+                } else {
+                    texto = el.value || '';
+                }
+                const span = document.createElement('span');
+                span.textContent = texto;
+                c.parentNode.replaceChild(span, c);
+            });
+
+            // Reproducir el ancho REAL en pantalla (en píxeles) para que el correo
+            // no estire la tabla a todo lo ancho. Se mide sobre la tabla en vivo.
+            const liveTables = live.querySelectorAll('table');
+            const cloneTables = clone.querySelectorAll('table');
+            liveTables.forEach(function (lt, ti) {
+                const ct = cloneTables[ti];
+                if (!ct) return;
+                ct.style.borderCollapse = 'collapse';
+                ct.style.boxSizing = 'border-box';
+                ct.style.width = lt.offsetWidth + 'px';
+                ct.style.marginBottom = '5px';
+
+                const liveCells = lt.querySelectorAll('th, td');
+                const cloneCells = ct.querySelectorAll('th, td');
+                liveCells.forEach(function (lc, ci) {
+                    const cc = cloneCells[ci];
+                    if (!cc) return;
+                    cc.style.boxSizing = 'border-box';
+                    cc.style.width = lc.offsetWidth + 'px';
+                    cc.style.height = lc.offsetHeight + 'px';
+                    cc.style.border = '1px solid #000';
+                    cc.style.padding = '4px 8px';
+                    cc.style.fontFamily = 'Arial, sans-serif';
+                    cc.style.fontSize = '13px';
+                    cc.style.verticalAlign = 'middle';
+
+                    const filaPurple = cc.parentElement && cc.parentElement.classList.contains('section-purple');
+
+                    if (cc.classList.contains('header-title')) {
+                        cc.style.backgroundColor = '#660066';
+                        cc.style.color = '#fff';
+                        cc.style.textAlign = 'center';
+                        cc.style.fontWeight = 'bold';
+                    } else if (cc.classList.contains('section-purple')) {
+                        cc.style.backgroundColor = '#660066';
+                        cc.style.color = '#fff';
+                        cc.style.fontWeight = 'bold';
+                    } else if (cc.classList.contains('label-cell')) {
+                        cc.style.backgroundColor = '#d9d9d9';
+                        cc.style.fontWeight = 'bold';
+                    } else if (filaPurple && !cc.style.backgroundColor) {
+                        // Celda dentro de una fila morada que no tenga su propio fondo
+                        cc.style.backgroundColor = '#660066';
+                        cc.style.color = '#fff';
+                        cc.style.fontWeight = 'bold';
+                    }
+                });
+            });
+
+            // Quitar la barra de botones de la copia, si quedó incluida
+            clone.querySelectorAll('.actions-bar').forEach(function (b) { b.remove(); });
+            const msgClon = clone.querySelector('#mensaje-validacion');
+            if (msgClon) msgClon.remove();
+            clone.querySelectorAll('.col-accion').forEach(function (c) { c.remove(); });
+
+            // Obtener versión texto (necesita estar en el documento para medir saltos de línea)
+            clone.style.position = 'absolute';
+            clone.style.left = '-9999px';
+            document.body.appendChild(clone);
+            const textoContenido = clone.innerText;
+            const htmlContenido = clone.outerHTML;
+            document.body.removeChild(clone);
+            clone.style.position = '';
+            clone.style.left = '';
+
+            // Intento 1: API moderna del portapapeles (HTML + texto)
+            if (navigator.clipboard && window.ClipboardItem) {
+                const item = new ClipboardItem({
+                    'text/html': new Blob([htmlContenido], { type: 'text/html' }),
+                    'text/plain': new Blob([textoContenido], { type: 'text/plain' })
+                });
+                navigator.clipboard.write([item]).then(function () {
+                    avisoCopiado();
+                }).catch(function () {
+                    if (copiarConFallback(htmlContenido)) avisoCopiado();
+                });
+                return;
+            }
+
+            // Intento 2: método clásico (funciona al abrir el archivo directamente)
+            if (copiarConFallback(htmlContenido)) avisoCopiado();
+        }
+
+        // Señal discreta: el botón "Copiar" cambia un instante a "¡Copiado!"
+        function avisoCopiado() {
+            const btn = document.querySelector('button[onclick="copiarPlantilla()"]');
+            if (!btn) return;
+            const original = btn.textContent;
+            btn.textContent = '¡Copiado!';
+            setTimeout(function () { btn.textContent = original; }, 1500);
+        }
+
+        // Método de respaldo: selecciona el contenido y ejecuta "copiar"
+        function copiarConFallback(html) {
+            const cont = document.createElement('div');
+            cont.contentEditable = 'true';
+            cont.innerHTML = html;
+            cont.style.position = 'fixed';
+            cont.style.left = '-9999px';
+            cont.style.top = '0';
+            document.body.appendChild(cont);
+
+            const range = document.createRange();
+            range.selectNodeContents(cont);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+
+            sel.removeAllRanges();
+            document.body.removeChild(cont);
+            return ok;
+        }
+    </script>
+</body>
+</html>
