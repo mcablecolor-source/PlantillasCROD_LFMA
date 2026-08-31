@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corte de Energía Eléctrica</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --purple-main: #660066;
+            --purple-light: #e6ccf2;
+            --gray-bg: #d9d9d9;
+            --border-color: #000000;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            margin: 20px;
+            color: #000;
+        }
+
+        .container {
+            width: fit-content;
+            max-width: 95vw;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 15px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .actions-bar {
+            max-width: 95vw;
+            width: fit-content;
+            margin: 0 auto 15px auto;
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 10px;
+            align-items: center;
+            overflow-x: auto;
+        }
+
+        button {
+            background-color: var(--purple-main);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 4px;
+            font-family: Arial, sans-serif;
+        }
+
+        button:hover {
+            background-color: #4d004d;
+        }
+
+        .excel-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 5px;
+        }
+
+        .excel-table th, .excel-table td {
+            border: 1px solid var(--border-color);
+            padding: 4px 8px;
+            font-size: 13px;
+            vertical-align: middle;
+        }
+
+        .header-title {
+            background-color: var(--purple-main);
+            color: white;
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+            padding: 6px;
+        }
+
+        .section-purple {
+            background-color: var(--purple-main);
+            color: white;
+            font-weight: bold;
+        }
+
+        .label-cell {
+            background-color: var(--gray-bg);
+            font-weight: bold;
+            width: 22%;
+        }
+
+        input[type="text"], input[type="date"], input[type="time"], select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            border: none;
+            background: transparent;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            outline: none;
+            padding: 2px 0;
+        }
+
+        input[type="date"], input[type="time"] {
+            cursor: pointer;
+        }
+
+        textarea {
+            resize: vertical;
+            height: 60px;
+        }
+
+        .mini-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .input-header-rect {
+            color: #ffffff;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .input-header-rect::placeholder {
+            color: #e6ccf2;
+        }
+
+        .input-header-rect:read-only {
+            cursor: not-allowed;
+        }
+
+        /* La tabla de rectificadores NO se estira a todo el ancho:
+           se ajusta a su contenido y crece hacia la derecha con cada columna. */
+        .tabla-rect-wrap {
+            margin-bottom: 5px;
+        }
+
+        table.tabla-rect {
+            width: auto;
+            table-layout: fixed;
+        }
+
+        table.tabla-rect td.label-cell,
+        table.tabla-rect th:first-child {
+            width: 220px;
+        }
+
+        /* Rectificador #1 (la primera columna de datos) queda más ancho,
+           para que la tabla con 1 rectificador iguale el ancho de las demás cajas. */
+        table.tabla-rect tr th:nth-child(2),
+        table.tabla-rect tr td:nth-child(2) {
+            width: 220px;
+        }
+
+        /* Rectificadores agregados después (#2, #3, ...) quedan más angostos */
+        table.tabla-rect tr th:nth-child(n+3),
+        table.tabla-rect tr td:nth-child(n+3) {
+            width: 130px;
+        }
+
+        .btn-mini {
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .btn-mini:disabled {
+            cursor: not-allowed;
+        }
+
+        .seccion-titulo {
+            margin: 20px 0 6px 0;
+        }
+    </style>
+</head>
+<body data-plantilla-en-blanco="true">
+
+    <div class="actions-bar" data-html2canvas-ignore="true">
+        <button onclick="guardarPlantilla()">Guardar</button>
+        <button id="btn-autoguardar" onclick="toggleAutoguardado()">Autoguardar: OFF</button>
+        <button onclick="copiarSeccion('bloque-corte')">Copiar Corte</button>
+        <button onclick="copiarSeccion('bloque-restablecimiento')">Copiar Restablecimiento</button>
+        <button onclick="exportarPDF()">Descargar PDF</button>
+        <button onclick="limpiarPlantilla()">Limpiar</button>
+        <span id="estado-guardado" style="align-self: center; font-size: 12px; color: #333; margin-left: 6px;"></span>
+    </div>
+
+    <div id="form-container" class="container">
+
+        <div id="bloque-corte">
+
+        <table class="excel-table">
+            <tr>
+                <td colspan="4" class="header-title">Corte de Energía Eléctrica Comercial</td>
+            </tr>
+            <tr>
+                <td class="label-cell" style="width: 220px;">Hora indicada en el SNMP</td>
+                <td colspan="3"><input type="datetime-local" id="hora_snmp" style="width: 70%;"></td>
+            </tr>
+            <tr>
+                <td class="label-cell" style="width: 220px;">Hub / Gab</td>
+                <td colspan="3"><input type="text" id="hub_gab_corte" placeholder="Nombre del Hub o gabinete"></td>
+            </tr>
+            <tr>
+                <td class="label-cell" style="width: 220px;">País</td>
+                <td colspan="3">
+                    <select id="pais_corte">
+                        <option value="HN" selected>HN</option>
+                        <option value="GT">GT</option>
+                        <option value="SV">SV</option>
+                        <option value="CR">CR</option>
+                    </select>
+                </td>
+            </tr>
+        </table>
+
+        <div class="mini-toolbar" data-html2canvas-ignore="true">
+            <button class="btn-mini" id="btn-quitar-rect" onclick="quitarRectificadorUnico()">− Rectificador</button>
+            <button class="btn-mini" id="btn-agregar-rect" onclick="agregarRectificadorUnico()">+ Rectificador</button>
+        </div>
+        <div class="tabla-rect-wrap">
+        <table class="excel-table tabla-rect" id="tabla-rectificadores-corte">
+            <thead>
+                <tr class="section-purple" style="text-align: center;">
+                    <th>Datos del Rectificador</th>
+                    <th class="col-rect"><input type="text" class="input-header-rect" value="Rectificador #1"></th>
+                </tr>
+            </thead>
+            <tbody id="tbody-rectificadores-corte">
+                <tr data-tipo="texto" data-campo="voltaje-dc">
+                    <td class="label-cell">Voltaje DC (V)</td>
+                    <td class="col-rect"><input type="text" class="input-voltaje-dc" value="-"></td>
+                </tr>
+                <tr data-tipo="texto">
+                    <td class="label-cell">Voltaje de entrada AC (V)</td>
+                    <td class="col-rect"><input type="text"></td>
+                </tr>
+                <tr data-tipo="texto" data-campo="temp">
+                    <td class="label-cell">Temp (°C)</td>
+                    <td class="col-rect"><input type="text" class="input-temp" value="°C" style="color: #999;"></td>
+                </tr>
+                <tr data-tipo="si-no">
+                    <td class="label-cell">Entró Generador</td>
+                    <td class="col-rect">
+                        <select>
+                            <option value="SI" selected>SI</option>
+                            <option value="NO">NO</option>
+                        </select>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+
+        <table class="excel-table">
+            <tr>
+                <td class="label-cell" style="width: 220px;">Supervisor Notificado</td>
+                <td><input type="text" id="supervisor_notificado" placeholder="Nombre del Supervisor"></td>
+            </tr>
+        </table>
+
+        <table class="excel-table">
+            <tr>
+                <td><textarea id="nota_corte" placeholder="Notas del corte" style="height: 70px;"></textarea></td>
+            </tr>
+        </table>
+
+        </div>
+
+        <div id="bloque-restablecimiento">
+
+        <table class="excel-table seccion-titulo">
+            <tr>
+                <td colspan="4" class="header-title">Restablecimiento de Energía Eléctrica</td>
+            </tr>
+            <tr>
+                <td class="label-cell" style="width: 220px;">Hora</td>
+                <td colspan="3"><input type="time" id="hora_restablecimiento"></td>
+            </tr>
+            <tr>
+                <td class="label-cell" style="width: 220px;">Duración del corte</td>
+                <td colspan="3"><input type="text" id="duracion_corte" placeholder="Automático" readonly style="background-color: #f0f0f0; cursor: not-allowed;"></td>
+            </tr>
+            <tr>
+                <td class="label-cell" style="width: 220px;">Hub / Gab</td>
+                <td colspan="3"><input type="text" id="hub_gab_restablecimiento" readonly style="background-color: #f0f0f0; cursor: not-allowed;"></td>
+            </tr>
+        </table>
+        <div class="mini-toolbar" data-html2canvas-ignore="true">
+            <button class="btn-mini" onclick="marcarRestablecidoAhora()">⏱ Hora actual</button>
+        </div>
+
+        <div class="tabla-rect-wrap">
+        <table class="excel-table tabla-rect" id="tabla-rectificadores-restablecimiento">
+            <thead>
+                <tr class="section-purple" style="text-align: center;">
+                    <th>Datos del Rectificador</th>
+                    <th class="col-rect"><input type="text" class="input-header-rect" value="Rectificador #1" readonly></th>
+                </tr>
+            </thead>
+            <tbody id="tbody-rectificadores-restablecimiento">
+                <tr data-tipo="texto" data-campo="voltaje-dc">
+                    <td class="label-cell">Voltaje DC (V)</td>
+                    <td class="col-rect"><input type="text" class="input-voltaje-dc" value="-"></td>
+                </tr>
+                <tr data-tipo="texto">
+                    <td class="label-cell">Voltaje Entrada AC (V)</td>
+                    <td class="col-rect"><input type="text"></td>
+                </tr>
+                <tr data-tipo="texto" data-campo="temp">
+                    <td class="label-cell">Temp (°C)</td>
+                    <td class="col-rect"><input type="text" class="input-temp" value="°C" style="color: #999;"></td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+
+        </div>
+
+        <div id="mensaje-validacion" style="display: none; color: #cc0000; font-weight: bold; text-align: center; padding: 8px; font-size: 13px;"></div>
+
+    </div>
+
+<script>
+    // ====== Utilidades de estado y detección de marco anidado ======
+    function marcarEstado(texto) {
+        const el = document.getElementById('estado-guardado');
+        if (el) el.textContent = texto;
+    }
+
+    function horaActualTexto() {
+        const d = new Date();
+        const p = function (n) { return String(n).padStart(2, '0'); };
+        return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+
+    // Detecta si la plantilla se está viendo dentro de un marco de otro origen
+    // (como cuando se abre desde el visor de Avances de Apps Script).
+    function estaEnMarcoAnidado() {
+        try {
+            return window.self !== window.top;
+        } catch (e) {
+            return true;
+        }
+    }
+
+    // ====== Validación de campos obligatorios ======
+    function validarCamposObligatorios() {
+        const hub = document.getElementById('hub_gab_corte').value.trim();
+        const supervisor = document.getElementById('supervisor_notificado').value.trim();
+        const msg = document.getElementById('mensaje-validacion');
+
+        const faltantes = [];
+        if (!hub) faltantes.push('Hub / Gab');
+        if (!supervisor) faltantes.push('Supervisor Notificado');
+
+        if (faltantes.length) {
+            msg.textContent = 'Falta completar: ' + faltantes.join(' y ') + '.';
+            msg.style.display = 'block';
+            return false;
+        }
+        msg.style.display = 'none';
+        msg.textContent = '';
+        return true;
+    }
+
+    // ====== Rectificadores dinámicos (columnas) ======
+    function contarRectificadores(sufijo) {
+        const headerRow = document.querySelector('#tabla-rectificadores-' + sufijo + ' thead tr');
+        return headerRow.querySelectorAll('th.col-rect').length;
+    }
+
+    // Anchos en píxeles usados por la tabla de rectificadores (deben coincidir con el CSS)
+    const RECT_LABEL_W = 220;
+    const RECT_COL1_W = 220;
+    const RECT_EXTRA_W = 130;
+
+    // Fuerza el ancho real (en px) de la tabla, para que sí crezca hacia la derecha
+    // en vez de apretarse para caber en el contenedor.
+    function actualizarAnchoTablaRect(sufijo) {
+        const n = contarRectificadores(sufijo);
+        const extra = Math.max(0, n - 1);
+        const anchoTotal = RECT_LABEL_W + RECT_COL1_W + (extra * RECT_EXTRA_W);
+        const tabla = document.getElementById('tabla-rectificadores-' + sufijo);
+        if (tabla) tabla.style.width = anchoTotal + 'px';
+    }
+
+    function actualizarBotonesRectificador(sufijo) {
+        const n = contarRectificadores(sufijo);
+        const btnQuitar = document.getElementById('btn-quitar-rect-' + sufijo);
+        const btnAgregar = document.getElementById('btn-agregar-rect-' + sufijo);
+        if (btnQuitar) btnQuitar.disabled = (n <= 1);
+        if (btnAgregar) btnAgregar.disabled = (n >= 6);
+    }
+
+    function agregarRectificador(sufijo) {
+        const actuales = contarRectificadores(sufijo);
+        if (actuales >= 6) return;
+        const nuevoNum = actuales + 1;
+
+        const headerRow = document.querySelector('#tabla-rectificadores-' + sufijo + ' thead tr');
+        const th = document.createElement('th');
+        th.className = 'col-rect';
+        const soloLectura = (sufijo === 'restablecimiento') ? ' readonly' : '';
+        th.innerHTML = '<input type="text" class="input-header-rect" value="Rectificador #' + nuevoNum + '"' + soloLectura + '>';
+        headerRow.appendChild(th);
+
+        document.querySelectorAll('#tbody-rectificadores-' + sufijo + ' tr').forEach(function (fila) {
+            const td = document.createElement('td');
+            td.className = 'col-rect';
+            if (fila.getAttribute('data-tipo') === 'si-no') {
+                td.innerHTML = '<select><option value="SI" selected>SI</option><option value="NO">NO</option></select>';
+            } else if (fila.getAttribute('data-campo') === 'voltaje-dc') {
+                td.innerHTML = '<input type="text" class="input-voltaje-dc" value="-">';
+            } else if (fila.getAttribute('data-campo') === 'temp') {
+                td.innerHTML = '<input type="text" class="input-temp" value="°C" style="color: #999;">';
+            } else {
+                td.innerHTML = '<input type="text">';
+            }
+            fila.appendChild(td);
+        });
+
+        actualizarAnchoTablaRect(sufijo);
+        actualizarBotonesRectificador(sufijo);
+    }
+
+    function quitarRectificador(sufijo) {
+        const actuales = contarRectificadores(sufijo);
+        if (actuales <= 1) return;
+
+        const headerRow = document.querySelector('#tabla-rectificadores-' + sufijo + ' thead tr');
+        const ths = headerRow.querySelectorAll('th.col-rect');
+        ths[ths.length - 1].remove();
+
+        document.querySelectorAll('#tbody-rectificadores-' + sufijo + ' tr').forEach(function (fila) {
+            const celdas = fila.querySelectorAll('td.col-rect');
+            if (celdas.length) celdas[celdas.length - 1].remove();
+        });
+
+        actualizarAnchoTablaRect(sufijo);
+        actualizarBotonesRectificador(sufijo);
+    }
+
+    // Control único: agrega/quita una columna de rectificador en AMBAS tablas
+    // a la vez (Corte y Restablecimiento), ya que son el mismo equipo físico.
+    function actualizarBotonRectificadorUnico() {
+        const n = contarRectificadores('corte');
+        const btnQuitar = document.getElementById('btn-quitar-rect');
+        const btnAgregar = document.getElementById('btn-agregar-rect');
+        if (btnQuitar) btnQuitar.disabled = (n <= 1);
+        if (btnAgregar) btnAgregar.disabled = (n >= 6);
+    }
+
+    function agregarRectificadorUnico() {
+        if (contarRectificadores('corte') >= 6) return;
+        agregarRectificador('corte');
+        agregarRectificador('restablecimiento');
+        actualizarBotonRectificadorUnico();
+    }
+
+    function quitarRectificadorUnico() {
+        if (contarRectificadores('corte') <= 1) return;
+        quitarRectificador('corte');
+        quitarRectificador('restablecimiento');
+        actualizarBotonRectificadorUnico();
+    }
+
+    // Pone la hora actual en "Restablecimiento" y calcula la duración del corte
+    // comparándola con la Fecha + Hora indicada en el SNMP (sección de Corte)
+    function marcarRestablecidoAhora() {
+        const horaRestInput = document.getElementById('hora_restablecimiento');
+        const ahora = new Date();
+        const p = function (n) { return String(n).padStart(2, '0'); };
+        horaRestInput.value = p(ahora.getHours()) + ':' + p(ahora.getMinutes());
+
+        calcularDuracion();
+        programarAutoguardado();
+        validarCamposObligatorios();
+    }
+
+    // Calcula automáticamente la Duración del corte cada vez que cambia
+    // la Fecha, la Hora del SNMP o la Hora de Restablecimiento.
+    function calcularDuracion() {
+        const duracionInput = document.getElementById('duracion_corte');
+        const horaSnmpFull = document.getElementById('hora_snmp').value; // "YYYY-MM-DDTHH:MM"
+        const horaRest = document.getElementById('hora_restablecimiento').value;
+
+        if (!horaSnmpFull || !horaRest) return; // faltan datos, no se calcula aún
+
+        const fechaCorte = horaSnmpFull.split('T')[0];
+        const inicio = new Date(horaSnmpFull);
+        const fin = new Date(fechaCorte + 'T' + horaRest);
+        let diffMs = fin - inicio;
+        if (diffMs < 0) diffMs += 24 * 60 * 60 * 1000; // el corte cruzó la medianoche
+        const diffMin = Math.floor(diffMs / 60000);
+        const horas = Math.floor(diffMin / 60);
+        const minutos = diffMin % 60;
+        duracionInput.value = horas + 'h ' + minutos + 'min';
+    }
+
+    // ====== Exportación a PDF ======
+    function exportarPDF() {
+        const elemento = document.getElementById('form-container');
+        const opciones = {
+            margin: 10,
+            filename: 'Corte_Energia.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+        };
+        html2pdf().set(opciones).from(elemento).save();
+    }
+
+    // ====== Guardar / Autoguardar (mismo mecanismo que las otras plantillas) ======
+    let fileHandle = null;
+    let autoguardadoArchivo = false;
+    let timerAutoguardado = null;
+
+    function actualizarBotonAutoguardado() {
+        const btn = document.getElementById('btn-autoguardar');
+        if (!btn) return;
+        btn.textContent = autoguardadoArchivo ? 'Autoguardar: ON' : 'Autoguardar: OFF';
+        btn.style.backgroundColor = autoguardadoArchivo ? '#008000' : '';
+    }
+
+    function programarAutoguardado() {
+        if (!autoguardadoArchivo || !fileHandle) return;
+        clearTimeout(timerAutoguardado);
+        marcarEstado('Guardando…');
+        timerAutoguardado = setTimeout(escribirEnArchivo, 1500);
+    }
+
+    async function escribirEnArchivo() {
+        if (!fileHandle) return;
+        validarCamposObligatorios();
+        try {
+            const contenido = construirHTMLCompleto();
+            const writable = await fileHandle.createWritable();
+            await writable.write(new Blob([contenido], { type: 'text/html;charset=utf-8' }));
+            await writable.close();
+            marcarEstado('Guardado ' + horaActualTexto());
+        } catch (e) {
+            marcarEstado('No se pudo guardar; se reintentará al siguiente cambio');
+        }
+    }
+
+    async function toggleAutoguardado() {
+        if (autoguardadoArchivo) {
+            autoguardadoArchivo = false;
+            actualizarBotonAutoguardado();
+            marcarEstado('Autoguardado desactivado');
+            return;
+        }
+        if (estaEnMarcoAnidado()) {
+            marcarEstado('Autoguardado no disponible aquí — abre este archivo desde la carpeta local para usar esta función');
+            return;
+        }
+        if (!window.showSaveFilePicker) {
+            marcarEstado('Tu navegador no permite autoguardar en archivo (usa Chrome o Edge)');
+            return;
+        }
+        if (!fileHandle) {
+            try {
+                const hub = (document.getElementById('hub_gab_corte').value || 'Hub').replace(/\s+/g, '_');
+                const fecha = (document.getElementById('hora_snmp').value || '').split('T')[0] || 'sin-fecha';
+                fileHandle = await window.showSaveFilePicker({
+                    suggestedName: `Corte_${hub}_${fecha}.html`,
+                    types: [{ description: 'Página web', accept: { 'text/html': ['.html'] } }]
+                });
+            } catch (e) {
+                return;
+            }
+        }
+        autoguardadoArchivo = true;
+        actualizarBotonAutoguardado();
+        await escribirEnArchivo();
+    }
+
+    function sincronizarValoresEnHTML() {
+        document.querySelectorAll('input').forEach(function (input) {
+            if (input.type === 'file') return;
+            if (input.type === 'checkbox' || input.type === 'radio') {
+                if (input.checked) input.setAttribute('checked', 'checked');
+                else input.removeAttribute('checked');
+            } else {
+                input.setAttribute('value', input.value);
+            }
+        });
+        document.querySelectorAll('textarea').forEach(function (ta) {
+            ta.textContent = ta.value;
+        });
+        document.querySelectorAll('select').forEach(function (sel) {
+            Array.from(sel.options).forEach(function (opt) {
+                if (opt.selected) opt.setAttribute('selected', 'selected');
+                else opt.removeAttribute('selected');
+            });
+        });
+    }
+
+    function construirHTMLCompleto() {
+        sincronizarValoresEnHTML();
+        document.body.removeAttribute('data-plantilla-en-blanco');
+
+        const btn = document.getElementById('btn-autoguardar');
+        const est = document.getElementById('estado-guardado');
+        const btnPrev = btn ? btn.textContent : null;
+        const btnBg = btn ? btn.style.backgroundColor : null;
+        const estPrev = est ? est.textContent : null;
+        if (btn) { btn.textContent = 'Autoguardar: OFF'; btn.style.backgroundColor = ''; }
+        if (est) est.textContent = '';
+
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+        if (btn && btnPrev !== null) { btn.textContent = btnPrev; btn.style.backgroundColor = btnBg; }
+        if (est && estPrev !== null) est.textContent = estPrev;
+        return html;
+    }
+
+    async function guardarPlantilla() {
+        validarCamposObligatorios();
+
+        const html = construirHTMLCompleto();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+
+        const hub = (document.getElementById('hub_gab_corte').value || 'Hub').replace(/\s+/g, '_');
+        const fecha = (document.getElementById('hora_snmp').value || '').split('T')[0] || 'sin-fecha';
+        const nombreArchivo = `Corte_${hub}_${fecha}.html`;
+
+        if (estaEnMarcoAnidado()) {
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = nombreArchivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            document.body.removeChild(enlace);
+            URL.revokeObjectURL(url);
+            marcarEstado('Descargado (guardado directo no disponible aquí — usa la carpeta local)');
+            return;
+        }
+
+        if (window.showSaveFilePicker) {
+            try {
+                fileHandle = await window.showSaveFilePicker({
+                    suggestedName: nombreArchivo,
+                    types: [{ description: 'Página web', accept: { 'text/html': ['.html'] } }]
+                });
+                const writable = await fileHandle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                marcarEstado('Guardado ' + horaActualTexto());
+                return;
+            } catch (e) {
+                if (e.name === 'AbortError') return;
+            }
+        }
+
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = nombreArchivo;
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
+    }
+
+    // ====== Limpiar ======
+    function limpiarPlantilla() {
+        if (!confirm('¿Seguro que deseas limpiar todos los campos?')) return;
+
+        autoguardadoArchivo = false;
+        fileHandle = null;
+        actualizarBotonAutoguardado();
+        marcarEstado('Listo para un nuevo reporte (autoguardado apagado)');
+
+        const msgVal = document.getElementById('mensaje-validacion');
+        msgVal.style.display = 'none';
+        msgVal.textContent = '';
+
+        const ahora = new Date();
+        const p = function (n) { return String(n).padStart(2, '0'); };
+        const fechaHoy = ahora.getFullYear() + '-' + p(ahora.getMonth() + 1) + '-' + p(ahora.getDate());
+        const horaAhora = p(ahora.getHours()) + ':' + p(ahora.getMinutes());
+
+        document.querySelectorAll('input').forEach(function (input) {
+            if (input.type === 'file') { input.value = ''; return; }
+            if (input.type === 'date') { input.value = fechaHoy; return; }
+            if (input.type === 'time') { input.value = horaAhora; return; }
+            if (input.type === 'datetime-local') { input.value = fechaHoy + 'T' + horaAhora; return; }
+            if (input.classList.contains('input-voltaje-dc')) { input.value = '-'; return; }
+            if (input.classList.contains('input-temp')) { input.value = '°C'; input.style.textAlign = 'left'; input.style.color = '#999'; return; }
+            input.value = '';
+        });
+        document.querySelectorAll('textarea').forEach(function (ta) { ta.value = ''; });
+        document.querySelectorAll('select').forEach(function (sel) { sel.selectedIndex = 0; });
+
+        // Regresar ambas tablas de rectificadores a 1 columna con nombre por defecto
+        ['corte', 'restablecimiento'].forEach(function (sufijo) {
+            while (contarRectificadores(sufijo) > 1) quitarRectificador(sufijo);
+            while (contarRectificadores(sufijo) < 1) agregarRectificador(sufijo);
+            document.querySelectorAll('#tabla-rectificadores-' + sufijo + ' th.col-rect .input-header-rect')
+                .forEach(function (input, i) { input.value = 'Rectificador #' + (i + 1); });
+        });
+        actualizarBotonRectificadorUnico();
+    }
+
+    // ====== Copiar (conserva formato real, tamaños en píxeles) ======
+    function copiarSeccion(idBloque) {
+        const live = document.getElementById(idBloque);
+        const clone = live.cloneNode(true);
+
+        const liveControls = live.querySelectorAll('input, select, textarea');
+        const cloneControls = clone.querySelectorAll('input, select, textarea');
+        liveControls.forEach(function (el, i) {
+            const c = cloneControls[i];
+            if (!c) return;
+            let texto = '';
+            if (el.tagName === 'SELECT') {
+                const opt = el.options[el.selectedIndex];
+                texto = opt ? opt.text : '';
+            } else if (el.type === 'file') {
+                texto = '';
+            } else if (el.id === 'hora_snmp') {
+                // Se copia solo la hora, sin la fecha
+                texto = (el.value || '').split('T')[1] || '';
+            } else {
+                texto = el.value || '';
+            }
+            const span = document.createElement('span');
+            span.textContent = texto;
+            if (el.tagName === 'TEXTAREA') {
+                c.parentNode.setAttribute('data-era-textarea', 'true');
+                span.style.whiteSpace = 'pre-wrap';
+            }
+            c.parentNode.replaceChild(span, c);
+        });
+
+        const liveTables = live.querySelectorAll('table');
+        const cloneTables = clone.querySelectorAll('table');
+        liveTables.forEach(function (lt, ti) {
+            const ct = cloneTables[ti];
+            if (!ct) return;
+            ct.style.borderCollapse = 'collapse';
+            ct.style.boxSizing = 'border-box';
+            ct.style.width = lt.offsetWidth + 'px';
+            ct.style.marginBottom = '5px';
+
+            const liveCells = lt.querySelectorAll('th, td');
+            const cloneCells = ct.querySelectorAll('th, td');
+            liveCells.forEach(function (lc, ci) {
+                const cc = cloneCells[ci];
+                if (!cc) return;
+                cc.style.boxSizing = 'border-box';
+                cc.style.width = lc.offsetWidth + 'px';
+                cc.style.height = lc.offsetHeight + 'px';
+                cc.style.border = '1px solid #000';
+                cc.style.padding = '4px 8px';
+                cc.style.fontFamily = 'Arial, sans-serif';
+                cc.style.fontSize = '13px';
+                cc.style.verticalAlign = cc.hasAttribute('data-era-textarea') ? 'top' : 'middle';
+
+                const filaPurple = cc.parentElement && cc.parentElement.classList.contains('section-purple');
+
+                if (cc.classList.contains('header-title')) {
+                    cc.style.backgroundColor = '#660066';
+                    cc.style.color = '#fff';
+                    cc.style.textAlign = 'center';
+                    cc.style.fontWeight = 'bold';
+                } else if (cc.classList.contains('section-purple')) {
+                    cc.style.backgroundColor = '#660066';
+                    cc.style.color = '#fff';
+                    cc.style.fontWeight = 'bold';
+                } else if (cc.classList.contains('label-cell')) {
+                    cc.style.backgroundColor = '#d9d9d9';
+                    cc.style.fontWeight = 'bold';
+                } else if (filaPurple && !cc.style.backgroundColor) {
+                    cc.style.backgroundColor = '#660066';
+                    cc.style.color = '#fff';
+                    cc.style.fontWeight = 'bold';
+                }
+            });
+        });
+
+        clone.querySelectorAll('.actions-bar, .mini-toolbar').forEach(function (b) { b.remove(); });
+        const msgClon = clone.querySelector('#mensaje-validacion');
+        if (msgClon) msgClon.remove();
+
+        clone.style.position = 'absolute';
+        clone.style.left = '-9999px';
+        document.body.appendChild(clone);
+        const textoContenido = clone.innerText;
+        const htmlContenido = clone.outerHTML;
+        document.body.removeChild(clone);
+
+        function avisoCopiado() {
+            const btn = document.querySelector('button[onclick="copiarSeccion(\'' + idBloque + '\')"]');
+            if (!btn) return;
+            const original = btn.textContent;
+            btn.textContent = '¡Copiado!';
+            setTimeout(function () { btn.textContent = original; }, 1500);
+        }
+
+        function copiarConFallback(html) {
+            const cont = document.createElement('div');
+            cont.contentEditable = 'true';
+            cont.innerHTML = html;
+            cont.style.position = 'fixed';
+            cont.style.left = '-9999px';
+            document.body.appendChild(cont);
+            const range = document.createRange();
+            range.selectNodeContents(cont);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            sel.removeAllRanges();
+            document.body.removeChild(cont);
+            return ok;
+        }
+
+        if (navigator.clipboard && window.ClipboardItem) {
+            const item = new ClipboardItem({
+                'text/html': new Blob([htmlContenido], { type: 'text/html' }),
+                'text/plain': new Blob([textoContenido], { type: 'text/plain' })
+            });
+            navigator.clipboard.write([item]).then(avisoCopiado).catch(function () {
+                if (copiarConFallback(htmlContenido)) avisoCopiado();
+            });
+            return;
+        }
+        if (copiarConFallback(htmlContenido)) avisoCopiado();
+    }
+
+    // ====== Carga inicial ======
+    window.addEventListener('load', function () {
+        marcarEstado('Autoguardado desactivado');
+
+        // Solo si es la plantilla en blanco (no un reporte ya guardado con datos reales)
+        if (document.body.hasAttribute('data-plantilla-en-blanco')) {
+            const ahora = new Date();
+            const p = function (n) { return String(n).padStart(2, '0'); };
+            const fechaHoy = ahora.getFullYear() + '-' + p(ahora.getMonth() + 1) + '-' + p(ahora.getDate());
+            const horaAhora = p(ahora.getHours()) + ':' + p(ahora.getMinutes());
+
+            const hs = document.getElementById('hora_snmp');
+            if (hs) hs.value = fechaHoy + 'T' + horaAhora;
+        }
+
+        const cont = document.getElementById('form-container');
+        cont.addEventListener('input', programarAutoguardado);
+        cont.addEventListener('change', programarAutoguardado);
+        cont.addEventListener('input', validarCamposObligatorios);
+        cont.addEventListener('change', validarCamposObligatorios);
+        validarCamposObligatorios();
+
+        // Recalcular la Duración del corte automáticamente al modificar
+        // la Fecha, la Hora del SNMP o la Hora de Restablecimiento
+        [document.getElementById('hora_snmp'), document.getElementById('hora_restablecimiento')]
+            .forEach(function (el) {
+                if (!el) return;
+                el.addEventListener('input', calcularDuracion);
+                el.addEventListener('change', calcularDuracion);
+            });
+
+        // El Hub / Gab de Restablecimiento siempre copia el de Corte (mismo sitio físico)
+        const hubCorte = document.getElementById('hub_gab_corte');
+        const hubRest = document.getElementById('hub_gab_restablecimiento');
+        function sincronizarHubGab() {
+            if (hubCorte && hubRest) hubRest.value = hubCorte.value;
+        }
+        if (hubCorte) hubCorte.addEventListener('input', sincronizarHubGab);
+        sincronizarHubGab();
+
+        // Los nombres de rectificadores de Restablecimiento siempre copian los de Corte
+        // (delegación de eventos: funciona también con columnas agregadas después)
+        function sincronizarNombresRectificadores() {
+            const inputsCorte = document.querySelectorAll('#tabla-rectificadores-corte th.col-rect .input-header-rect');
+            const inputsRest = document.querySelectorAll('#tabla-rectificadores-restablecimiento th.col-rect .input-header-rect');
+            inputsCorte.forEach(function (inp, i) {
+                if (inputsRest[i]) inputsRest[i].value = inp.value;
+            });
+        }
+        const tablaCorteRect = document.getElementById('tabla-rectificadores-corte');
+        if (tablaCorteRect) {
+            tablaCorteRect.addEventListener('input', function (e) {
+                if (e.target.classList.contains('input-header-rect')) sincronizarNombresRectificadores();
+            });
+        }
+        sincronizarNombresRectificadores();
+
+        // Bloquear que se borre el "-" inicial en los campos de Voltaje DC
+        // (funciona también con columnas de rectificador agregadas después)
+        cont.addEventListener('keydown', function (e) {
+            if (!e.target.classList.contains('input-voltaje-dc')) return;
+            if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+            const input = e.target;
+            const s = input.selectionStart, en = input.selectionEnd;
+            if (s === en) {
+                if (e.key === 'Backspace' && s <= 1) e.preventDefault();
+                if (e.key === 'Delete' && s === 0) e.preventDefault();
+            }
+        });
+        cont.addEventListener('input', function (e) {
+            if (!e.target.classList.contains('input-voltaje-dc')) return;
+            const input = e.target;
+            if (input.value.charAt(0) !== '-') {
+                const pos = input.selectionStart || 0;
+                input.value = '-' + input.value;
+                try { input.setSelectionRange(pos + 1, pos + 1); } catch (err) {}
+            }
+        });
+
+        // El "°C" en Temperatura siempre queda pegado al final; no se puede
+        // borrar ni escribir después de él (el cursor se mantiene antes del símbolo).
+        function posMaxTemp(input) { return Math.max(0, input.value.length - 2); }
+
+        // Vacío -> el °C se alinea a la derecha de la caja. Con contenido -> a la izquierda.
+        function actualizarAlineacionTemp(input) {
+            input.style.textAlign = 'left';
+            const digitos = input.value.replace(/[°C]/g, '');
+            input.style.color = digitos.length === 0 ? '#999' : '#000';
+        }
+
+        cont.addEventListener('focusin', function (e) {
+            if (!e.target.classList.contains('input-temp')) return;
+            const input = e.target;
+            const max = posMaxTemp(input);
+            input.setSelectionRange(max, max);
+        });
+        cont.addEventListener('click', function (e) {
+            if (!e.target.classList.contains('input-temp')) return;
+            const input = e.target;
+            const max = posMaxTemp(input);
+            if (input.selectionStart > max || input.selectionEnd > max) input.setSelectionRange(max, max);
+        });
+        cont.addEventListener('keydown', function (e) {
+            if (!e.target.classList.contains('input-temp')) return;
+            const input = e.target;
+            const max = posMaxTemp(input);
+            const s = input.selectionStart, en = input.selectionEnd;
+            if (s === en) {
+                if (e.key === 'Delete' && s >= max) { e.preventDefault(); return; }
+                if ((e.key === 'ArrowRight' || e.key === 'End') && !e.shiftKey && s >= max) {
+                    e.preventDefault();
+                    input.setSelectionRange(max, max);
+                    return;
+                }
+            }
+        });
+        cont.addEventListener('input', function (e) {
+            if (!e.target.classList.contains('input-temp')) return;
+            const input = e.target;
+            const digitos = input.value.replace(/[°C]/g, '');
+            const valorCorrecto = digitos + '°C';
+            if (input.value !== valorCorrecto) {
+                input.value = valorCorrecto;
+                try { input.setSelectionRange(digitos.length, digitos.length); } catch (err) {}
+            } else {
+                const max = posMaxTemp(input);
+                if (input.selectionStart > max) input.setSelectionRange(max, max);
+            }
+            actualizarAlineacionTemp(input);
+        });
+
+        actualizarAnchoTablaRect('corte');
+        actualizarAnchoTablaRect('restablecimiento');
+        actualizarBotonRectificadorUnico();
+    });
+</script>
+
+</body>
+</html>
