@@ -57,13 +57,22 @@
     .plantilla-card {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: center;
         gap: 12px;
         border: 1px solid var(--gray-bg);
         border-radius: 5px;
-        padding: 14px 16px;
+        padding: 16px;
         margin-bottom: 12px;
         background-color: #fafafa;
+        text-decoration: none;
+        color: inherit;
+        text-align: center;
+        transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .plantilla-card:hover {
+        background-color: var(--purple-light);
+        border-color: var(--purple-main);
     }
 
     .plantilla-card:last-child {
@@ -71,31 +80,9 @@
     }
 
     .plantilla-info h2 {
-        margin: 0 0 4px 0;
+        margin: 0;
         font-size: 15px;
         color: var(--purple-main);
-    }
-
-    .plantilla-info p {
-        margin: 0;
-        font-size: 12px;
-        color: #555;
-    }
-
-    .btn-abrir {
-        background-color: var(--purple-main);
-        color: white;
-        text-decoration: none;
-        padding: 8px 16px;
-        border-radius: 4px;
-        font-size: 13px;
-        font-weight: bold;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
-    .btn-abrir:hover {
-        background-color: #4d004d;
     }
 
     footer {
@@ -127,30 +114,24 @@
                 (ej: "Pantilla avances modelo 3.html" -> "Pantilla%20avances%20modelo%203.html").
         ================================================================= -->
 
-        <div class="plantilla-card">
+        <a class="plantilla-card" href="Pantilla%20avances%20modelo%201.html" target="_blank" rel="noopener">
             <div class="plantilla-info">
                 <h2>Modelo 1 — Incidencia en Fibra Óptica</h2>
-                <p>Plantilla original de reporte de incidencias.</p>
             </div>
-            <a class="btn-abrir" href="Pantilla%20avances%20modelo%201.html" target="_blank" rel="noopener">Abrir</a>
-        </div>
+        </a>
 
-        <div class="plantilla-card">
+        <a class="plantilla-card" href="Pantilla%20avances%20modelo%202.html" target="_blank" rel="noopener">
             <div class="plantilla-info">
                 <h2>Modelo 2 — Incidencia (con Nota y Contador)</h2>
-               <a class="btn-abrir" href="Pantilla%20avances%20modelo%202.html" target="_blank" rel="noopener"> <p>Variante con cuadro de notas y contador de 1 hora.</p></a>
             </div>
-            
-        </div>
+        </a>
 
         <!-- Ejemplo de tarjeta para una futura plantilla (déjala comentada como guía):
-        <div class="plantilla-card">
+        <a class="plantilla-card" href="nombre-del-archivo.html" target="_blank" rel="noopener">
             <div class="plantilla-info">
                 <h2>Modelo 3 — Nombre de la plantilla</h2>
-                <p>Breve descripción de qué tiene de diferente.</p>
             </div>
-            <a class="btn-abrir" href="nombre-del-archivo.html" target="_blank" rel="noopener">Abrir</a>
-        </div>
+        </a>
         -->
 
     </div>
