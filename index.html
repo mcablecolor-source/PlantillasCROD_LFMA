@@ -85,6 +85,54 @@
         color: var(--purple-main);
     }
 
+    /* Sección de Avances guardados (Apps Script) */
+    .drive-section {
+        margin-top: 18px;
+    }
+
+    .btn-drive {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        border: 1px solid var(--gray-bg);
+        border-radius: 5px;
+        padding: 16px;
+        background-color: #fafafa;
+        color: var(--purple-main);
+        font-size: 15px;
+        font-weight: bold;
+        font-family: Arial, sans-serif;
+        cursor: pointer;
+        text-align: center;
+        transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .btn-drive:hover {
+        background-color: var(--purple-light);
+        border-color: var(--purple-main);
+    }
+
+    .avances-embed-wrap {
+        display: none;
+        margin-top: 10px;
+        border: 1px solid var(--gray-bg);
+        border-radius: 5px;
+        overflow: hidden;
+        background-color: #ffffff;
+    }
+
+    .avances-embed-wrap.abierto {
+        display: block;
+    }
+
+    .avances-embed-wrap iframe {
+        width: 100%;
+        height: 450px;
+        border: none;
+        display: block;
+    }
+
     footer {
         text-align: center;
         font-size: 11px;
@@ -136,8 +184,21 @@
 
     </div>
 
+    <div class="drive-section">
+        <button type="button" class="btn-drive" onclick="toggleAvances()">📁 Ver Avances guardados (ordenados por fecha)</button>
+        <div class="avances-embed-wrap" id="avances-embed-wrap">
+            <iframe src="https://script.google.com/macros/s/AKfycbzeS-6lNdz5tOatuLdOPFsT5ens_ly9gJtYUsF9JbE9cNxx8-DEEgKeSsHT3amzuxKAHw/exec"></iframe>
+        </div>
+    </div>
+
     <footer>Cable Color Honduras · Uso interno</footer>
 </div>
+
+<script>
+    function toggleAvances() {
+        document.getElementById('avances-embed-wrap').classList.toggle('abierto');
+    }
+</script>
 
 </body>
 </html>
