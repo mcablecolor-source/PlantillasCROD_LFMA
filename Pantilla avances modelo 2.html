@@ -391,12 +391,27 @@
             }
         }
 
+        // Detecta si la plantilla se está viendo dentro de un marco de otro origen
+        // (como cuando se abre desde el visor de Avances de Apps Script). En ese caso,
+        // Chrome bloquea el selector de guardado por seguridad.
+        function estaEnMarcoAnidado() {
+            try {
+                return window.self !== window.top;
+            } catch (e) {
+                return true; // Si ni siquiera se puede comparar, es por restricción de seguridad
+            }
+        }
+
         async function toggleAutoguardado() {
             // Apagar
             if (autoguardadoArchivo) {
                 autoguardadoArchivo = false;
                 actualizarBotonAutoguardado();
                 marcarEstado('Autoguardado desactivado');
+                return;
+            }
+            if (estaEnMarcoAnidado()) {
+                marcarEstado('Autoguardado no disponible aquí — abre este archivo desde la carpeta local para usar esta función');
                 return;
             }
             // Encender: se necesita Chrome/Edge y elegir el archivo una vez
@@ -745,6 +760,21 @@
             const region = (document.getElementById('region').value || 'Incidencia').replace(/\s+/g, '_');
             const fecha = document.getElementById('fecha_reporte').value || 'sin-fecha';
             const nombreArchivo = `Incidencia_${region}_${fecha}.html`;
+
+            // Si se abrió desde el visor de Avances (Apps Script), el selector de guardado
+            // está bloqueado por seguridad del navegador. Se descarga directo, con aviso.
+            if (estaEnMarcoAnidado()) {
+                const url = URL.createObjectURL(blob);
+                const enlace = document.createElement('a');
+                enlace.href = url;
+                enlace.download = nombreArchivo;
+                document.body.appendChild(enlace);
+                enlace.click();
+                document.body.removeChild(enlace);
+                URL.revokeObjectURL(url);
+                marcarEstado('Descargado (guardado directo no disponible aquí — usa la carpeta local)');
+                return;
+            }
 
             // Opción A: Chrome/Edge -> elige el archivo y lo guarda (sin activar autoguardado)
             if (window.showSaveFilePicker) {
